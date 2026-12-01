@@ -108,7 +108,9 @@ public class SsfWeightsTest {
             double s = 0;
             for (int i = 0; i < storage.getCurrentSize(); ++i) {
                 DataBlock item = storage.matrix(i).column(j);
-                s += item.sum();
+                double q = item.sum();
+                assertEquals(q, i == 0 ? 1 : 0, 1e-9);
+                s += q;
             }
             assertEquals(1, s, 1e-12);
         }

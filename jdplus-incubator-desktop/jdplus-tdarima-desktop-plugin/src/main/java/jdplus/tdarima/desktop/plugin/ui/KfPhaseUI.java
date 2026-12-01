@@ -34,26 +34,42 @@ public class KfPhaseUI implements ItemUI<KfPhaseUI.Information> {
     @Override
     public JComponent getView(KfPhaseUI.Information information) {
         try {
-            int ncmps = information.descriptors.length;
             List<PhaseView.PhaseProvider> providers = new ArrayList<>();
-            for (int i = 0; i < information.getItems().length; ++i) {
-                int item = information.getItems()[i];
-                FiniteFilter[] filters = new FiniteFilter[ncmps];
-                for (int j = 0; j < ncmps; ++j) {
-                    int component = information.getDescriptors()[j].getComponent();
-                    boolean signal = information.getDescriptors()[j].isSignal();
-                    FastMatrix matrix = information.getWeights().matrix(component);
-                    double[] w = matrix.row(item).toArray();
-                    if (!signal) {
-                        for (int k = 0; k < w.length; ++k) {
-                            w[k] = -w[k];
-                        }
-                        w[item] += 1;
-                    }
-                    filters[j] = FiniteFilter.ofInternal(w, -item);
+            int ncmps = 0;
+            for (int j = 0; j < information.getDescriptors().length; ++j) {
+                if (information.getDescriptors()[j].isLowFrequency()) {
+                    ++ncmps;
                 }
-                PhaseView.PhaseProvider provider = new PhaseView.PhaseProvider(
-                        information.period, filters, information.itemsName[i], information.descriptors);
+            }
+            ComponentDescriptor[] ndesc = new ComponentDescriptor[ncmps];
+            for (int j = 0, k = 0; k < ncmps; ++j) {
+                ComponentDescriptor desc = information.getDescriptors()[j];
+                if (desc.isLowFrequency()) {
+                    ndesc[k++] = desc;
+                }
+            }
+            for (int i = 0; i < information.getItems().length; ++i) {
+                FiniteFilter[] filters = new FiniteFilter[ncmps];
+                int item = information.getItems()[i];
+                for (int j = 0, k = 0; k < ncmps; ++j) {
+                    ComponentDescriptor descriptor = information.getDescriptors()[j];
+                    if (descriptor.isLowFrequency()) {
+                        int component = descriptor.getComponent();
+                        boolean signal = descriptor.isSignal();
+                        FastMatrix matrix = information.getWeights().matrix(component);
+                        double[] w = matrix.column(item).toArray();
+                        if (!signal) {
+                            for (int l = 0; l < w.length; ++l) {
+                                w[l] = -w[l];
+                            }
+                            w[item] += 1;
+                        }
+
+                        filters[k++] = FiniteFilter.ofInternal(w, -item);
+                    }
+                }
+                PhaseView.PhaseProvider provider =
+                        new PhaseView.PhaseProvider(information.period, filters, information.itemsName[i], ndesc);
                 providers.add(provider);
             }
             return new PhaseView(providers);

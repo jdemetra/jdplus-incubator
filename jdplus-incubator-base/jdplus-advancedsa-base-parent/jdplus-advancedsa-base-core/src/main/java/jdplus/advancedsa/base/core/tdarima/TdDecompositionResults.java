@@ -31,56 +31,73 @@ import jdplus.toolkit.base.core.ucarima.UcarimaModel;
  *
  * @author Jean Palate
  */
-@lombok.Builder(builderClassName = "Builder")
 @lombok.Value
 public class TdDecompositionResults implements GenericExplorable {
 
-    private UcarimaModel initialModel;
-    private SeriesDecomposition stochasticSeries, components;
-    @lombok.experimental.NonFinal
-    @lombok.Getter(lombok.AccessLevel.PRIVATE)
-    private volatile MatrixStorage ucmWeights, tdUcmWeights;
+    @lombok.Builder(builderClassName = "Builder")
+    @lombok.Value
+    public static class ArimaDecomposition {
 
-    @lombok.Singular
-    List<UcarimaModel> models;
+        private UcarimaModel ucm;
+        private SeriesDecomposition stochasticSeries, components;
 
-    private SeriesDecomposition tdStochasticSeries, tdComponents;
+        @lombok.experimental.NonFinal
+        @lombok.Getter(lombok.AccessLevel.PRIVATE)
+        private volatile MatrixStorage ucmWeights;
 
-    public boolean isTimeVarying() {
-        return !models.isEmpty();
-    }
-
-    public MatrixStorage weights() {
-        MatrixStorage w = ucmWeights;
-        if (w != null) return w;
-        TsData s = stochasticSeries.getSeries(ComponentType.Series, ComponentInformation.Value);
-        int n = s == null ? 0 : s.length();
-        if (n > 0) {
-            synchronized (this) {
-                CompositeSsf ssf = SsfUcarima.of(initialModel);
-                w = SsfWeights.weights(ssf, n);
-                ucmWeights = w;
+        public MatrixStorage weights() {
+            MatrixStorage w = ucmWeights;
+            if (w != null) {
+                return w;
             }
-        }
-        return ucmWeights;
-    }
-
-    public MatrixStorage tdWeights() {
-        MatrixStorage w = tdUcmWeights;
-        if (w != null) {
-            return w;
-        }
-        if (!models.isEmpty()) {
-            synchronized (this) {
-                try {
-                    int n = models.size();
-                    CompositeSsf ssf = TdSsfUcarima.of(n, i -> models.get(i));
+            TsData s = stochasticSeries.getSeries(ComponentType.Series, ComponentInformation.Value);
+            int n = s == null ? 0 : s.length();
+            if (n > 0) {
+                synchronized (this) {
+                    CompositeSsf ssf = SsfUcarima.of(ucm);
                     w = SsfWeights.weights(ssf, n);
-                    tdUcmWeights = w;
-                } catch (Exception err) {
+                    ucmWeights = w;
                 }
             }
+            return ucmWeights;
         }
-        return tdUcmWeights;
+    }
+
+    @lombok.Builder(builderClassName = "Builder")
+    @lombok.Value
+    public static class TdArimaDecomposition {
+
+        @lombok.Singular
+        List<UcarimaModel> ucms;
+
+        private SeriesDecomposition stochasticSeries, components;
+
+        @lombok.experimental.NonFinal
+        @lombok.Getter(lombok.AccessLevel.PRIVATE)
+        private volatile MatrixStorage ucmWeights;
+
+        public MatrixStorage weights() {
+            MatrixStorage w = ucmWeights;
+            if (w != null) {
+                return w;
+            }
+            TsData s = stochasticSeries.getSeries(ComponentType.Series, ComponentInformation.Value);
+            int n = s == null ? 0 : s.length();
+            if (n > 0) {
+                synchronized (this) {
+                    CompositeSsf ssf = TdSsfUcarima.of(ucms.size(), i -> ucms.get(i));
+                    w = SsfWeights.weights(ssf, n);
+                    ucmWeights = w;
+                }
+            }
+            return ucmWeights;
+        }
+    }
+
+    private ArimaDecomposition arimaDecomposition;
+    private TdArimaDecomposition tdArimaDecomposition;
+
+    public boolean isTimeVarying() {
+        return tdArimaDecomposition != null;
     }
 }

@@ -67,6 +67,14 @@ public class SsfWeights {
         return storage;
     }
 
+    /**
+     * Gets the smoothing weights corresponding to a given observation
+     *
+     * @param ssf State space form
+     * @param obsPos Position of the observation
+     * @param M A matrix of dimension ssf.dim x nobs. In the column k, we have
+     * the impact of the given obs on the smoothed state at position k
+     */
     public void smoothingWeights(ISsf ssf, int obsPos, FastMatrix M) {
         int n = M.getColumnsCount();
         double[] x = new double[n];
@@ -80,6 +88,15 @@ public class SsfWeights {
         }
     }
 
+    /**
+     * Computes the impact of the Z-component [C = (0...0 Z 0...0) * S]
+     *
+     * @param Z The Z-matrix to be applied on S
+     * @param zstart starting position of Z (the previous values being 0)
+     * @param S The smoothed states, organized in columns
+     * @param C The results are stored in C (same length as the number of column
+     * in S). On entry, C should be equal to 0
+     */
     public void smoothedComponentWeights(DoubleSeq Z, int zstart, FastMatrix S, DataBlock C) {
         int m = Z.length();
         int j = zstart;
@@ -90,6 +107,13 @@ public class SsfWeights {
         }
     }
 
+    /**
+     * Computes the smoothed components associated to given smoothed states
+     *
+     * @param ssf The composite ssf
+     * @param S The given smoothed states (dim = ssf.dim x nobs)
+     * @param C The smoothed components (dim = ssf.ncmps x nobs)
+     */
     public void smoothedComponentsWeights(CompositeSsf ssf, FastMatrix S, FastMatrix C) {
         int[] dim = ssf.componentsDimension();
         if (ssf.measurement().isTimeInvariant()) {
@@ -175,6 +199,13 @@ public class SsfWeights {
         return weights(ssf, W);
     }
 
+    /**
+     * The row i of the matrix j contains the impact of the obs i on the component j
+     * To get the smoothing filter we must consider the columns of the matrices
+     * @param ssf
+     * @param n
+     * @return
+     */
     public MatrixStorage weights(CompositeSsf ssf, int n) {
         int[] dim = ssf.componentsDimension();
         int m = ssf.getStateDim();
@@ -183,6 +214,9 @@ public class SsfWeights {
         FastMatrix S = FastMatrix.make(m, n);
         FastMatrix C = FastMatrix.make(dim.length, n);
         for (int i = 0; i < n; ++i) {
+            if (i > 0) {
+                C.set(0);
+            }
             // we get the smoothed states for the obs i
             smoothingWeights(ssf, i, S);
             // convert them in smoothed components for the obs i

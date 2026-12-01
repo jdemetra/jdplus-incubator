@@ -198,15 +198,15 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                 .toString();
     }
 
-    //    public static String[] lowSeries() {
-    //        return new String[]{
-    //            generateId("Series", SaDictionaries.Y),
-    //            generateId("Seasonally adjusted", SaDictionaries.SA),
-    //            generateId("Trend", SaDictionaries.T)
-    //        };
-    //    }
-    //
-    private static final String[] highSeries() {
+    private static String[] lowSeries() {
+        return new String[] {
+            generateId("Series", SaDictionaries.Y),
+            generateId("Seasonally adjusted", SaDictionaries.SA),
+            generateId("Trend", SaDictionaries.T)
+        };
+    }
+
+    private static String[] highSeries() {
         return new String[] {
             generateId("Seasonal", SaDictionaries.S),
             generateId("Calendar effects", SaDictionaries.CAL),
@@ -214,7 +214,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
         };
     }
 
-    private static final String[] finalSeries() {
+    private static String[] finalSeries() {
         return new String[] {
             generateId("Series", SaDictionaries.Y),
             generateId("Seasonally adjusted", SaDictionaries.SA),
@@ -325,66 +325,66 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
     //////        }
     //////    }
     ////// </editor-fold>
-    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2000)
-    //    public static class MainLowChart extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
-    //
-    //        public MainLowChart() {
-    //            super(TdArimaDocument.class, SaViews.MAIN_CHARTS_LOW, s -> s, new GenericChartUI(false, lowSeries()));
-    //        }
-    //
-    //        @Override
-    //        public int getPosition() {
-    //            return 2000;
-    //        }
-    //    }
-    //
-    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2100)
-    //    public static class MainHighChart extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
-    //
-    //        public MainHighChart() {
-    //            super(TdArimaDocument.class, SaViews.MAIN_CHARTS_HIGH, s -> s, new GenericChartUI(false,
-    // highSeries()));
-    //        }
-    //
-    //        @Override
-    //        public int getPosition() {
-    //            return 2100;
-    //        }
-    //    }
-    //
-    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2200)
-    //    public static class MainTable extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
-    //
-    //        public MainTable() {
-    //            super(TdArimaDocument.class, SaViews.MAIN_TABLE, s -> s, new GenericTableUI(false, finalSeries()));
-    //        }
-    //
-    //        @Override
-    //        public int getPosition() {
-    //            return 2200;
-    //        }
-    //
-    //    }
-    //
-    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2400)
-    //    public static class MainSiFactory extends SIFactory<TdArimaDocument> {
-    //
-    //        public MainSiFactory() {
-    //            super(TdArimaDocument.class, SaViews.MAIN_SI, (TdArimaDocument source) -> {
-    //                TdResults result = source.getResult();
-    //                if (result == null) {
-    //                    return null;
-    //                }
-    //                return result.getComponents();
-    //            });
-    //        }
-    //
-    //        @Override
-    //        public int getPosition() {
-    //            return 2400;
-    //        }
-    //    }
-    //
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2000)
+    public static class MainLowChart extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
+
+        public MainLowChart() {
+            super(TdArimaDocument.class, SaViews.MAIN_CHARTS_LOW, s -> s, new GenericChartUI(false, lowSeries()));
+        }
+
+        @Override
+        public int getPosition() {
+            return 2000;
+        }
+    }
+
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2100)
+    public static class MainHighChart extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
+
+        public MainHighChart() {
+            super(TdArimaDocument.class, SaViews.MAIN_CHARTS_HIGH, s -> s, new GenericChartUI(false, highSeries()));
+        }
+
+        @Override
+        public int getPosition() {
+            return 2100;
+        }
+    }
+
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2200)
+    public static class MainTable extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
+
+        public MainTable() {
+            super(TdArimaDocument.class, SaViews.MAIN_TABLE, s -> s, new GenericTableUI(false, finalSeries()));
+        }
+
+        @Override
+        public int getPosition() {
+            return 2200;
+        }
+    }
+
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 2400)
+    public static class MainSiFactory extends SIFactory<TdArimaDocument> {
+
+        public MainSiFactory() {
+            super(TdArimaDocument.class, SaViews.MAIN_SI, (TdArimaDocument source) -> {
+                TdModellingResults result = source.getResult();
+                if (result == null || result.getDecomposition() == null) {
+                    return null;
+                }
+                if (result.getDecomposition().isTimeVarying())
+                    return result.getDecomposition().getTdArimaDecomposition().getComponents();
+                else return result.getDecomposition().getArimaDecomposition().getComponents();
+            });
+        }
+
+        @Override
+        public int getPosition() {
+            return 2400;
+        }
+    }
+
     //// <editor-fold defaultstate="collapsed" desc="PREPROCESSING">
     @ServiceProvider(service = IProcDocumentItemFactory.class, position = 3000)
     public static class SummaryFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
@@ -698,7 +698,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                 if (result == null || !result.isValid()) {
                     return null;
                 }
-                return result.getDecomposition().getStochasticSeries();
+                return result.getDecomposition().getArimaDecomposition().getStochasticSeries();
             });
         }
 
@@ -721,7 +721,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                         if (result == null || !result.isValid()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().weights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();
@@ -756,7 +758,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                         if (result == null || !result.isValid()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().weights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();
@@ -792,7 +796,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                         if (result == null || !result.isValid()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().weights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();
@@ -928,7 +934,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                 if (result == null || !result.isValid()) {
                     return null;
                 }
-                return result.getDecomposition().getTdStochasticSeries();
+                return result.getDecomposition().getTdArimaDecomposition().getStochasticSeries();
             });
         }
 
@@ -979,7 +985,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 || !result.getDecomposition().isTimeVarying()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().tdWeights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getTdArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();
@@ -1060,7 +1068,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 || !result.getDecomposition().isTimeVarying()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().tdWeights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getTdArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();
@@ -1098,7 +1108,9 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 || !result.getDecomposition().isTimeVarying()) {
                             return null;
                         }
-                        MatrixStorage w = result.getDecomposition().tdWeights();
+                        MatrixStorage w = result.getDecomposition()
+                                .getTdArimaDecomposition()
+                                .weights();
 
                         TsDomain domain = doc.getInput().getData().getDomain();
                         IntList items = new IntList();

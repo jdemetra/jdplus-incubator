@@ -59,7 +59,8 @@ public class TdModellingKernelTest {
                     kernel.process(s[i], spec, ModellingContext.getActiveContext(), ProcessingLog.dummy());
             TdResults tdarima = result.getTdarima();
             if (tdarima.isTimeVarying()) {
-                SeriesDecomposition decomp = result.getDecomposition().getTdStochasticSeries();
+                SeriesDecomposition decomp =
+                        result.getDecomposition().getTdArimaDecomposition().getStochasticSeries();
                 TsData esa = result.getData("decomposition.tdsarima.sastochastics.sa_e", TsData.class);
                 TsData et = result.getData("decomposition.tdsarima.sastochastics.t_e", TsData.class);
                 TsData ei = result.getData("decomposition.tdsarima.sastochastics.i_e", TsData.class);

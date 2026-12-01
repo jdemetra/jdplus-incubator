@@ -17,9 +17,13 @@ package jdplus.advancedsa.base.core.tdarima.extractors;
 
 import jdplus.advancedsa.base.core.tdarima.TdDecompositionResults;
 import jdplus.advancedsa.base.core.tdarima.TdModellingResults;
+import jdplus.sa.base.api.ComponentType;
 import jdplus.sa.base.api.SaDictionaries;
+import jdplus.sa.base.api.SeriesDecomposition;
 import jdplus.toolkit.base.api.information.InformationExtractor;
 import jdplus.toolkit.base.api.information.InformationMapping;
+import jdplus.toolkit.base.api.modelling.ComponentInformation;
+import jdplus.toolkit.base.api.timeseries.TsData;
 import nbbrd.design.Development;
 import nbbrd.service.ServiceProvider;
 
@@ -31,8 +35,38 @@ import nbbrd.service.ServiceProvider;
 @ServiceProvider(InformationExtractor.class)
 public class TdModellingExtractor extends InformationMapping<TdModellingResults> {
 
+    private TsData finalSeries(TdModellingResults source, ComponentType type, ComponentInformation info) {
+        SeriesDecomposition finals = source.getFinals();
+        if (finals == null) {
+            return null;
+        } else {
+            return finals.getSeries(type, info);
+        }
+    }
+
     public TdModellingExtractor() {
         delegate(SaDictionaries.DECOMPOSITION, TdDecompositionResults.class, source -> source.getDecomposition());
+
+        set(
+                SaDictionaries.Y,
+                TsData.class,
+                source -> finalSeries(source, ComponentType.Series, ComponentInformation.Value));
+        set(
+                SaDictionaries.SA,
+                TsData.class,
+                source -> finalSeries(source, ComponentType.SeasonallyAdjusted, ComponentInformation.Value));
+        set(
+                SaDictionaries.T,
+                TsData.class,
+                source -> finalSeries(source, ComponentType.Trend, ComponentInformation.Value));
+        set(
+                SaDictionaries.S,
+                TsData.class,
+                source -> finalSeries(source, ComponentType.Seasonal, ComponentInformation.Value));
+        set(
+                SaDictionaries.I,
+                TsData.class,
+                source -> finalSeries(source, ComponentType.Irregular, ComponentInformation.Value));
     }
 
     @Override

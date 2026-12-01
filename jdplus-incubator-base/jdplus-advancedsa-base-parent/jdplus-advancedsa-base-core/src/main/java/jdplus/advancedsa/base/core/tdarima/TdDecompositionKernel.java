@@ -17,28 +17,18 @@ package jdplus.advancedsa.base.core.tdarima;
 
 import java.util.Arrays;
 import java.util.function.IntFunction;
-import java.util.function.Predicate;
 import jdplus.advancedsa.base.core.ssf.Utility;
 import jdplus.sa.base.api.ComponentType;
 import jdplus.sa.base.api.DecompositionMode;
-import jdplus.sa.base.api.SaVariable;
 import jdplus.sa.base.api.SeriesDecomposition;
-import jdplus.toolkit.base.api.data.DoubleSeq;
-import jdplus.toolkit.base.api.data.DoubleSeqCursor;
-import jdplus.toolkit.base.api.data.Parameter;
 import jdplus.toolkit.base.api.modelling.ComponentInformation;
 import jdplus.toolkit.base.api.processing.ProcessingLog;
 import jdplus.toolkit.base.api.timeseries.TsData;
-import jdplus.toolkit.base.api.timeseries.TsDomain;
 import jdplus.toolkit.base.api.timeseries.TsPeriod;
-import jdplus.toolkit.base.api.timeseries.regression.Variable;
 import jdplus.toolkit.base.core.arima.IArimaModel;
-import jdplus.toolkit.base.core.data.DataBlock;
-import jdplus.toolkit.base.core.data.DataBlockIterator;
+import jdplus.toolkit.base.core.dstats.LogNormal;
 import jdplus.toolkit.base.core.math.matrices.FastMatrix;
-import jdplus.toolkit.base.core.modelling.GeneralLinearModel;
-import jdplus.toolkit.base.core.modelling.regression.Regression;
-import jdplus.toolkit.base.core.regsarima.regular.RegSarimaModel;
+import jdplus.toolkit.base.core.sarima.SarimaModel;
 import jdplus.toolkit.base.core.ssf.akf.AkfToolkit;
 import jdplus.toolkit.base.core.ssf.akf.QAugmentation;
 import jdplus.toolkit.base.core.ssf.arima.SsfUcarima;
@@ -51,35 +41,14 @@ import jdplus.toolkit.base.core.ucarima.UcarimaModel;
  *
  * @author Jean Palate
  */
+@lombok.experimental.UtilityClass
 public class TdDecompositionKernel {
 
-    public TdDecompositionResults process(RegSarimaModel regarima, TdSarimaResults rslts, ProcessingLog log) {
-        TdDecompositionResults.Builder dbuilder = TdDecompositionResults.builder();
-        processInitial(regarima, dbuilder, log);
-        if (rslts != null) {
-            processFinal(regarima, rslts, dbuilder, log);
-        }
-        return dbuilder.build();
-    }
-
-    private void processInitial(RegSarimaModel model, TdDecompositionResults.Builder dbuilder, ProcessingLog log) {
-        boolean mul = model.getDescription().isLogTransformation();
-        TsData series = model.interpolatedSeries(false);
-        TsData det = model.deterministicEffect(null, v -> !SaVariable.isRegressionEffect(v, ComponentType.Undefined));
-        det = model.backTransform(det, true);
-        // we remove all the regression effects except the undefined ones (which will be included in the different
-        // components)
-        TsData ls;
-        if (mul) {
-            series = TsData.divide(series, det);
-            ls = series.log();
-        } else {
-            series = TsData.subtract(series, det);
-            ls = series;
-        }
-
-        UcarimaModel ucm = TdArimaDecomposer.ucm(model.arima(), series.getAnnualFrequency());
-        dbuilder.initialModel(ucm);
+    public TdDecompositionResults.ArimaDecomposition process(
+            TsData ls, SarimaModel arima, boolean mul, boolean bias, ProcessingLog log) {
+        TdDecompositionResults.ArimaDecomposition.Builder builder = TdDecompositionResults.ArimaDecomposition.builder();
+        UcarimaModel ucm = TdArimaDecomposer.ucm(arima, ls.getAnnualFrequency());
+        builder.ucm(ucm);
         CompositeSsf ssf = SsfUcarima.of(ucm);
 
         DefaultSmoothingResults srslts =
@@ -104,45 +73,24 @@ public class TdDecompositionKernel {
                 .add(eirr, ComponentType.Irregular, ComponentInformation.Stdev)
                 .add(eseas, ComponentType.SeasonallyAdjusted, ComponentInformation.Stdev)
                 .build();
-        dbuilder.stochasticSeries(decomp);
+        builder.stochasticSeries(decomp);
         if (mul) {
-            decomp = SeriesDecomposition.builder(DecompositionMode.Multiplicative)
-                    .add(series, ComponentType.Series)
-                    .add(trend.exp(), ComponentType.Trend)
-                    .add(seas.exp(), ComponentType.Seasonal)
-                    .add(irr.exp(), ComponentType.Irregular)
-                    .add(sa.exp(), ComponentType.SeasonallyAdjusted)
-                    .build();
+            decomp = correctBias(ls.exp(), decomp, bias);
         }
-        dbuilder.components(decomp);
+        builder.components(decomp);
+        return builder.build();
     }
 
-    private void processFinal(
-            RegSarimaModel model, TdSarimaResults rslts, TdDecompositionResults.Builder dbuilder, ProcessingLog log) {
+    public TdDecompositionResults.TdArimaDecomposition process(
+            TsData ls, TdSarimaResults rslts, boolean mul, boolean bias, ProcessingLog log) {
         try {
-            boolean mul = model.getDescription().isLogTransformation();
-            TsData series = model.interpolatedSeries(false);
-            TsData det = deterministicEffect(
-                    model,
-                    rslts.getCoefficients(),
-                    null,
-                    v -> !SaVariable.isRegressionEffect(v, ComponentType.Undefined));
-            det = model.backTransform(det, true);
-            // we remove all the regression effects except the undefined ones (which will be included in the different
-            // components)
-            TsData ls;
-            if (mul) {
-                series = TsData.divide(series, det);
-                ls = series.log();
-            } else {
-                series = TsData.subtract(series, det);
-                ls = series;
-            }
-            int n = series.length();
+            TdDecompositionResults.TdArimaDecomposition.Builder builder =
+                    TdDecompositionResults.TdArimaDecomposition.builder();
+            int n = ls.length();
             IntFunction<IArimaModel> fmodels = rslts.getModel().models();
-            TdArimaDecomposer ucmKernel = new TdArimaDecomposer(series.getAnnualFrequency(), n, fmodels, log);
+            TdArimaDecomposer ucmKernel = new TdArimaDecomposer(ls.getAnnualFrequency(), n, fmodels, log);
             UcarimaModel[] ucarimaModels = ucmKernel.ucarimaModels();
-            dbuilder.models(Arrays.asList(ucarimaModels));
+            builder.ucms(Arrays.asList(ucarimaModels));
             CompositeSsf ssf = TdSsfUcarima.of(n, i -> ucarimaModels[i]);
             int[] dim = ssf.componentsDimension();
             FastMatrix cmps = FastMatrix.make(n, dim.length);
@@ -168,52 +116,81 @@ public class TdDecompositionKernel {
                     .add(eirr, ComponentType.Irregular, ComponentInformation.Stdev)
                     .add(eseas, ComponentType.SeasonallyAdjusted, ComponentInformation.Stdev)
                     .build();
-            dbuilder.tdStochasticSeries(decomp);
+            builder.stochasticSeries(decomp);
             if (mul) {
-                decomp = SeriesDecomposition.builder(DecompositionMode.Multiplicative)
-                        .add(series, ComponentType.Series)
-                        .add(trend.exp(), ComponentType.Trend)
-                        .add(seas.exp(), ComponentType.Seasonal)
-                        .add(irr.exp(), ComponentType.Irregular)
-                        .add(sa.exp(), ComponentType.SeasonallyAdjusted)
-                        .build();
+                decomp = correctBias(ls.exp(), decomp, bias);
             }
-            dbuilder.tdComponents(decomp);
+            builder.components(decomp);
+            return builder.build();
         } catch (Exception err) {
-
+            return null;
         }
     }
 
-    public static TsData deterministicEffect(
-            GeneralLinearModel model, DoubleSeq coeff, TsDomain domain, Predicate<Variable> test) {
-        GeneralLinearModel.Description description = model.getDescription();
-        if (domain == null) {
-            domain = description.getSeries().getDomain();
-        }
-        DataBlock all = DataBlock.make(domain.getLength());
-        Variable[] variables = description.getVariables();
-        if (variables.length > 0) {
-            DoubleSeqCursor cursor = coeff.cursor();
-            for (int i = 0; i < variables.length; ++i) {
-                Variable cur = variables[i];
-                if (test.test(cur)) {
-                    FastMatrix m = Regression.matrix(domain, cur.getCore());
-                    int ic = 0;
-                    DataBlockIterator cols = m.columnsIterator();
-                    while (cols.hasNext()) {
-                        DataBlock col = cols.next();
-                        Parameter c = cur.getCoefficient(ic++);
-                        if (c.isFree()) {
-                            all.addAY(cursor.getAndNext(), col);
-                        } else {
-                            all.addAY(c.getValue(), col);
-                        }
-                    }
-                } else {
-                    cursor.skip(cur.freeCoefficientsCount());
-                }
+    public SeriesDecomposition correctBias(TsData y, SeriesDecomposition ldecomp, boolean bias) {
+        int period = y.getAnnualFrequency();
+        SeriesDecomposition.Builder decomp =
+                SeriesDecomposition.builder(DecompositionMode.Multiplicative).add(y, ComponentType.Series);
+
+        int n = y.length();
+        int ny = n - n % period;
+
+        double ibias = 1, sbias = 1;
+        TsData s = ldecomp.getSeries(ComponentType.Seasonal, ComponentInformation.Value);
+        if (s != null) {
+            s = s.exp();
+            if (bias) {
+                sbias = s.getValues().range(0, ny).average();
+                s = s.multiply(1 / sbias);
+            }
+            decomp.add(s, ComponentType.Seasonal);
+            TsData se = ldecomp.getSeries(ComponentType.Seasonal, ComponentInformation.Stdev);
+            if (se != null) {
+                decomp.add(correctStdevForLog(se, s), ComponentType.Seasonal, ComponentInformation.Stdev);
             }
         }
-        return TsData.ofInternal(domain.getStartPeriod(), all.getStorage());
+        TsData i = ldecomp.getSeries(ComponentType.Irregular, ComponentInformation.Value);
+        if (i != null) {
+            i = i.exp();
+            if (bias) {
+                ibias = i.getValues().average();
+                i = i.multiply(1 / ibias);
+            }
+            decomp.add(i, ComponentType.Irregular);
+            TsData ie = ldecomp.getSeries(ComponentType.Irregular, ComponentInformation.Stdev);
+            if (ie != null) {
+                decomp.add(correctStdevForLog(ie, i), ComponentType.Irregular, ComponentInformation.Stdev);
+            }
+        }
+        // correct T = Y /(S * I) (-> *sbias*ibias)
+        TsData t = ldecomp.getSeries(ComponentType.Trend, ComponentInformation.Value);
+        if (t != null) {
+            t = t.exp();
+            if (bias) {
+                double tbias = sbias * ibias;
+                t = t.multiply(tbias);
+            }
+            decomp.add(t, ComponentType.Trend);
+            TsData te = ldecomp.getSeries(ComponentType.Trend, ComponentInformation.Stdev);
+            if (te != null) {
+                decomp.add(correctStdevForLog(te, t), ComponentType.Trend, ComponentInformation.Stdev);
+            }
+        }
+        TsData sa = TsData.divide(y, s);
+        decomp.add(sa, ComponentType.SeasonallyAdjusted);
+        TsData sae = ldecomp.getSeries(ComponentType.SeasonallyAdjusted, ComponentInformation.Stdev);
+        if (sae != null) {
+            decomp.add(correctStdevForLog(sae, sa), ComponentType.SeasonallyAdjusted, ComponentInformation.Stdev);
+        }
+
+        i = TsData.divide(sa, t);
+        decomp.add(i, ComponentType.Irregular);
+
+        decomp.add(y, ComponentType.Series);
+        return decomp.build();
+    }
+
+    private TsData correctStdevForLog(TsData e, TsData s) {
+        return e.fastFn(s, (stde, m) -> LogNormal.stdev2(m, stde));
     }
 }

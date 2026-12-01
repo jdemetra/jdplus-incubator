@@ -51,45 +51,51 @@ public class TdDecompositionExtractor extends InformationMapping<TdDecomposition
         delegate(
                 Dictionary.concatenate(TdArimaDictionaries.SARIMA, TdArimaDictionaries.SACMPS),
                 SeriesDecomposition.class,
-                source -> source.getComponents());
+                source -> source.getArimaDecomposition().getComponents());
         delegate(
                 Dictionary.concatenate(TdArimaDictionaries.SARIMA, TdArimaDictionaries.SASTOCH),
                 SeriesDecomposition.class,
-                source -> source.getStochasticSeries());
+                source -> source.getArimaDecomposition().getStochasticSeries());
         delegate(
                 Dictionary.concatenate(TdArimaDictionaries.TDSARIMA, TdArimaDictionaries.SACMPS),
                 SeriesDecomposition.class,
-                source -> source.getTdComponents());
+                source -> source.getTdArimaDecomposition().getComponents());
         delegate(
                 Dictionary.concatenate(TdArimaDictionaries.TDSARIMA, TdArimaDictionaries.SASTOCH),
                 SeriesDecomposition.class,
-                source -> source.getTdStochasticSeries());
+                source -> source.getTdArimaDecomposition().getStochasticSeries());
         set(Dictionary.concatenate(EVARS, SaDictionaries.T), TsData.class, source -> {
             if (!source.isTimeVarying()) {
                 return null;
             }
-            TsPeriod start = source.getStochasticSeries()
+            TsPeriod start = source.getArimaDecomposition()
+                    .getStochasticSeries()
                     .getSeries(ComponentType.Series, ComponentInformation.Value)
                     .getStart();
-            return TsData.ofInternal(start, vars(source.getModels(), 0));
+            return TsData.ofInternal(
+                    start, vars(source.getTdArimaDecomposition().getUcms(), 0));
         });
         set(Dictionary.concatenate(EVARS, SaDictionaries.S), TsData.class, source -> {
             if (!source.isTimeVarying()) {
                 return null;
             }
-            TsPeriod start = source.getStochasticSeries()
+            TsPeriod start = source.getArimaDecomposition()
+                    .getStochasticSeries()
                     .getSeries(ComponentType.Series, ComponentInformation.Value)
                     .getStart();
-            return TsData.ofInternal(start, vars(source.getModels(), 1));
+            return TsData.ofInternal(
+                    start, vars(source.getTdArimaDecomposition().getUcms(), 1));
         });
         set(Dictionary.concatenate(EVARS, SaDictionaries.I), TsData.class, source -> {
             if (!source.isTimeVarying()) {
                 return null;
             }
-            TsPeriod start = source.getStochasticSeries()
+            TsPeriod start = source.getArimaDecomposition()
+                    .getStochasticSeries()
                     .getSeries(ComponentType.Series, ComponentInformation.Value)
                     .getStart();
-            return TsData.ofInternal(start, vars(source.getModels(), 2));
+            return TsData.ofInternal(
+                    start, vars(source.getTdArimaDecomposition().getUcms(), 2));
         });
     }
 

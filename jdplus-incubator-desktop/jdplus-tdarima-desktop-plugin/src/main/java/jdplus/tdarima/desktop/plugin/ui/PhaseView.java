@@ -9,6 +9,7 @@ import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JTabbedPane;
 import jdplus.sa.base.api.ComponentDescriptor;
+import jdplus.toolkit.base.api.math.Complex;
 import jdplus.toolkit.base.core.math.linearfilters.FiniteFilter;
 import jdplus.toolkit.desktop.plugin.components.tools.PiView;
 import jdplus.toolkit.desktop.plugin.ui.ContinuousDisplayDomain;
@@ -66,9 +67,14 @@ public class PhaseView extends JComponent {
         public double[] getDataArray(int cmp, ContinuousDisplayDomain domain) {
             double[] data = new double[domain.npoints];
             double freq = domain.beg;
+            //            double p = 2 * Math.PI / period;
             FiniteFilter ff = filter[cmp];
             for (int j = 0; j < data.length; ++j, freq += domain.step) {
-                data[j] = ff.frequencyResponse(freq).arg();
+                if (freq == 0) data[j] = Double.NaN;
+                else {
+                    Complex fr = ff.frequencyResponse(freq);
+                    data[j] = Math.atan2(fr.getIm(), fr.getRe()) / freq;
+                }
             }
             return data;
         }
@@ -84,8 +90,7 @@ public class PhaseView extends JComponent {
         tabbedpanel_ = new JTabbedPane();
 
         for (PhaseProvider provider : providers) {
-            double p = provider.period / 4;
-            PiView filterView = new PiView(provider, 601, 0, Math.PI / 1.5, -p, p);
+            PiView filterView = new PiView(provider, 601, 0, Math.PI / provider.period, -3, 3);
             tabbedpanel_.addTab(provider.getInformation(), filterView);
         }
         setLayout(new BorderLayout());

@@ -59,12 +59,15 @@ public class TdModelSpec implements SaSpecification {
 
     @lombok.NonNull private TdEstimationSpec tdarima;
 
+    boolean biasCorrection;
+
     @lombok.NonNull SaBenchmarkingSpec benchmarking;
 
     public static Builder builder() {
         return new Builder()
                 .preprocessing(ModellingSpec.DEFAULT)
                 .usingPreprocessing(true)
+                .biasCorrection(true)
                 .tdarima(TdEstimationSpec.DEFAULT)
                 .benchmarking(SaBenchmarkingSpec.DEFAULT_DISABLED);
     }
@@ -78,6 +81,7 @@ public class TdModelSpec implements SaSpecification {
             .preprocessing(ModellingSpec.FULL)
             .usingPreprocessing(true)
             .separatePreprocessing(false)
+            .biasCorrection(true)
             .tdarima(TdEstimationSpec.FULL)
             .benchmarking(SaBenchmarkingSpec.DEFAULT_DISABLED)
             .build();
@@ -85,6 +89,7 @@ public class TdModelSpec implements SaSpecification {
     public static final TdModelSpec DEFAULT = new Builder()
             .preprocessing(ModellingSpec.FULL)
             .usingPreprocessing(true)
+            .biasCorrection(true)
             .separatePreprocessing(false)
             .tdarima(TdEstimationSpec.DEFAULT)
             .benchmarking(SaBenchmarkingSpec.DEFAULT_DISABLED)
