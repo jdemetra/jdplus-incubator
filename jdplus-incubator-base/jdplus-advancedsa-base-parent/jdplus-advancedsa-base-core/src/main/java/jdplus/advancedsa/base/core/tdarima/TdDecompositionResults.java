@@ -20,6 +20,7 @@ import jdplus.advancedsa.base.core.ssf.SsfWeights;
 import jdplus.sa.base.api.ComponentType;
 import jdplus.sa.base.api.SeriesDecomposition;
 import jdplus.toolkit.base.api.information.GenericExplorable;
+import jdplus.toolkit.base.api.math.matrices.Matrix;
 import jdplus.toolkit.base.api.modelling.ComponentInformation;
 import jdplus.toolkit.base.api.timeseries.TsData;
 import jdplus.toolkit.base.core.math.matrices.MatrixStorage;
@@ -76,6 +77,10 @@ public class TdDecompositionResults implements GenericExplorable {
         @lombok.Getter(lombok.AccessLevel.PRIVATE)
         private volatile MatrixStorage ucmWeights;
 
+        @lombok.experimental.NonFinal
+        @lombok.Getter(lombok.AccessLevel.PRIVATE)
+        private volatile Matrix filteringWeights;
+
         public MatrixStorage weights() {
             MatrixStorage w = ucmWeights;
             if (w != null) {
@@ -91,6 +96,23 @@ public class TdDecompositionResults implements GenericExplorable {
                 }
             }
             return ucmWeights;
+        }
+
+        public Matrix filteringWeights() {
+            Matrix w = filteringWeights;
+            if (w != null) {
+                return w;
+            }
+            TsData s = stochasticSeries.getSeries(ComponentType.Series, ComponentInformation.Value);
+            int n = s == null ? 0 : s.length();
+            if (n > 0) {
+                synchronized (this) {
+                    CompositeSsf ssf = TdSsfUcarima.of(ucms.size(), i -> ucms.get(i));
+                    w = SsfWeights.filteringWeights(ssf, n);
+                    filteringWeights = w;
+                }
+            }
+            return filteringWeights;
         }
     }
 
