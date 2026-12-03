@@ -20,7 +20,10 @@ import jdplus.advancedsa.base.api.tdarima.TdEstimationSpec;
 import jdplus.advancedsa.base.api.tdarima.TdModelSpec;
 import jdplus.advancedsa.base.api.tdarima.TdSarimaSpec;
 import jdplus.sa.base.api.SeriesDecomposition;
+import jdplus.toolkit.base.api.modelling.regular.ModellingSpec;
+import jdplus.toolkit.base.api.modelling.regular.SeriesSpec;
 import jdplus.toolkit.base.api.processing.ProcessingLog;
+import jdplus.toolkit.base.api.timeseries.TimeSelector;
 import jdplus.toolkit.base.api.timeseries.TsData;
 import jdplus.toolkit.base.api.timeseries.regression.ModellingContext;
 import org.junit.jupiter.api.Test;
@@ -50,13 +53,25 @@ public class TdModellingKernelTest {
                 .tdspec(tspec)
                 .build();
 
-        TdModelSpec spec = TdModelSpec.FULL.toBuilder().tdarima(espec).build();
+        SeriesSpec.Builder sspec = ModellingSpec.FULL.getSeries().toBuilder();
+        sspec.span(TimeSelector.excluding(0, 3));
+        ModellingSpec mspec =
+                ModellingSpec.FULL.toBuilder().series(sspec.build()).build();
+
+        TdModelSpec spec =
+                TdModelSpec.FULL.toBuilder().preprocessing(mspec).tdarima(espec).build();
 
         long t0 = System.currentTimeMillis();
         for (int i = 0; i < s.length; ++i) {
             TdModellingKernel kernel = new TdModellingKernel();
+            TsData si = s[i];
+            double[] y = si.getValues().toArray();
+            y[12] = Double.NaN;
+            y[64] = Double.NaN;
+            si = TsData.ofInternal(si.getStart(), y);
+
             TdModellingResults result =
-                    kernel.process(s[i], spec, ModellingContext.getActiveContext(), ProcessingLog.dummy());
+                    kernel.process(si, spec, ModellingContext.getActiveContext(), ProcessingLog.dummy());
             TdResults tdarima = result.getTdarima();
             if (tdarima.isTimeVarying()) {
                 SeriesDecomposition decomp =
@@ -64,11 +79,14 @@ public class TdModellingKernelTest {
                 TsData esa = result.getData("decomposition.tdsarima.sastochastics.sa_e", TsData.class);
                 TsData et = result.getData("decomposition.tdsarima.sastochastics.t_e", TsData.class);
                 TsData ei = result.getData("decomposition.tdsarima.sastochastics.i_e", TsData.class);
-                //                                MatrixStorage weights = result.getDecomposition().weights();
-                //                                if (weights != null) {
-                //                                    DataBlock w0 = weights.matrix(1).column(0);
-                //                                    System.out.println(w0);
-                //                                }
+                //                Matrix f1 = result.getDecomposition().getTdArimaDecomposition().filteringWeights();
+                //                Matrix f0 = tdarima.finalResults().filteringWeights();
+                //                System.out.println(f0);
+                //                System.out.println("");
+                //                System.out.println(f1);
+                ////                System.out.println(FastMatrix.of(f0).minus(FastMatrix.of(f1)));
+                //                return;
+
                 //                                weights = result.getDecomposition().tdWeights();
                 //                                if (weights != null) {
                 //                                    DataBlock w0 = weights.matrix(1).column(0);

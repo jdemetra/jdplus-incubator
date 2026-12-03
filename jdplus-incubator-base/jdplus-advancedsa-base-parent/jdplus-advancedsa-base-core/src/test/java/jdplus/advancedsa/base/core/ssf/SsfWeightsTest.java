@@ -29,9 +29,11 @@ import jdplus.toolkit.base.core.math.matrices.MatrixStorage;
 import jdplus.toolkit.base.core.sarima.SarimaModel;
 import jdplus.toolkit.base.core.ssf.akf.AkfToolkit;
 import jdplus.toolkit.base.core.ssf.akf.QAugmentation;
+import jdplus.toolkit.base.core.ssf.arima.SsfArima;
 import jdplus.toolkit.base.core.ssf.arima.SsfUcarima;
 import jdplus.toolkit.base.core.ssf.composite.CompositeSsf;
 import jdplus.toolkit.base.core.ssf.univariate.DefaultSmoothingResults;
+import jdplus.toolkit.base.core.ssf.univariate.Ssf;
 import jdplus.toolkit.base.core.ssf.univariate.SsfData;
 import jdplus.toolkit.base.core.ucarima.ModelDecomposer;
 import jdplus.toolkit.base.core.ucarima.SeasonalSelector;
@@ -140,6 +142,21 @@ public class SsfWeightsTest {
         UcarimaModel ucm = decomposer.decompose(airline);
         ucm = ucm.setVarianceMax(2, false);
         return ucm;
+    }
+
+    @Test
+    public void testFilter() {
+        int N = 60;
+        UcarimaModel ucm = ucm(12, -.4, -.8);
+        CompositeSsf cssf = SsfUcarima.of(ucm);
+        Ssf ssf = SsfArima.ssf(ucm.getModel());
+        double[] x = new double[60];
+        for (int i = 0; i < N; ++i) {
+            x[i] = i * i + (i % 13) * i;
+        }
+        FastMatrix M = SsfWeights.filteringWeights(ssf, N);
+        FastMatrix C = SsfWeights.filteringWeights(cssf, N);
+        System.out.println(M.minus(C));
     }
 
     public static void main(String[] args) {

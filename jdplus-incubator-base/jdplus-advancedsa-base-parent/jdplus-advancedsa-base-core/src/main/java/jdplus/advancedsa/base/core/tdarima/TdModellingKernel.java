@@ -86,11 +86,12 @@ public class TdModellingKernel {
             spec = spec.setFrequency(s.getAnnualFrequency());
             // Step 0. Preliminary checks
             TsData sc = preliminarySpecOf(spec).check(s, log);
+            TsData original = sc;
             // Step 1. Preprocessing
             RegSarimaModel preprocessing = null;
             FastMatrix X = null;
-            DoubleSeq y = s.getValues();
-            int period = s.getAnnualFrequency();
+            DoubleSeq y = sc.getValues();
+            int period = sc.getAnnualFrequency();
             //            X12plusPreadjustment preadjustment;
             // TODO : backcasts/forecasts
             Orders orders = Orders.airline();
@@ -98,8 +99,9 @@ public class TdModellingKernel {
             if (preprocessor != null) {
                 // we have to remove fixed effects preliminarySpecOf the transformed series
                 preprocessing = preprocessor.process(sc, log);
-                sc = preprocessing.transformedSeries();
-                TsDomain domain = s.getDomain();
+                original = preprocessing.getDescription().getSeries();
+                sc = preprocessing.interpolatedSeries(true);
+                TsDomain domain = sc.getDomain();
                 TsData preadj = preprocessing.preadjustmentEffect(domain, v -> true);
                 sc = TsData.subtract(sc, preadj);
                 X = preprocessing.regressionMatrix(domain);
@@ -117,21 +119,21 @@ public class TdModellingKernel {
                         .orders(spec.getTdarima().getTdspec().getOrders())
                         .build());
             }
-            int n = s.length(), p0 = 0, p1 = n - 1, v0 = 0, v1 = n - 1;
+            int n = sc.length(), p0 = 0, p1 = n - 1, v0 = 0, v1 = n - 1;
             if (spec.getStartArimaRamp() != null) {
-                p0 = s.getDomain().indexOf(spec.getStartArimaRamp().atStartOfDay());
+                p0 = sc.getDomain().indexOf(spec.getStartArimaRamp().atStartOfDay());
                 p0 = Math.max(Math.min(p0, p1), 0);
             }
             if (spec.getStartVarianceRamp() != null) {
-                v0 = s.getDomain().indexOf(spec.getStartVarianceRamp().atStartOfDay());
+                v0 = sc.getDomain().indexOf(spec.getStartVarianceRamp().atStartOfDay());
                 v0 = Math.max(Math.min(v0, v1), 0);
             }
             if (spec.getEndArimaRamp() != null) {
-                p1 = s.getDomain().indexOf(spec.getEndArimaRamp().atStartOfDay());
+                p1 = sc.getDomain().indexOf(spec.getEndArimaRamp().atStartOfDay());
                 p1 = Math.min(Math.max(p0, p1), n - 1);
             }
             if (spec.getEndVarianceRamp() != null) {
-                v1 = s.getDomain().indexOf(spec.getEndVarianceRamp().atStartOfDay());
+                v1 = sc.getDomain().indexOf(spec.getEndVarianceRamp().atStartOfDay());
                 v1 = Math.min(Math.max(v0, v1), n - 1);
             }
             tdspec = tdbuilder
@@ -145,8 +147,8 @@ public class TdModellingKernel {
             TdResults tdrslts = tdkernel.process(y, period, false, X, log);
 
             boolean mul = false;
-            TsData series = s;
-            TsData ls = s;
+            TsData series = original;
+            TsData ls = original;
             DoubleSeq coefs = DoubleSeq.empty();
             if (preprocessing != null) {
                 mul = preprocessing.getDescription().isLogTransformation();
@@ -155,11 +157,9 @@ public class TdModellingKernel {
                         null, v -> !SaVariable.isRegressionEffect(v, ComponentType.Undefined));
                 det = preprocessing.backTransform(det, true);
                 if (mul) {
-                    series = TsData.divide(series, det);
-                    ls = series.log();
+                    ls = TsData.divide(series, det).log();
                 } else {
-                    series = TsData.subtract(series, det);
-                    ls = series;
+                    ls = TsData.subtract(series, det);
                 }
                 coefs = preprocessing.getEstimation().getCoefficients();
             }
@@ -177,9 +177,8 @@ public class TdModellingKernel {
                 finals = arimaDecomposition.getComponents();
             }
             if (tdrslts != null && tdrslts.isTimeVarying()) {
-                series = s;
-                TsData tdls = ls;
                 TdSarimaResults r = tdrslts.finalResults();
+                TsData tdls = original;
                 if (preprocessing != null) {
                     TsData det = deterministicEffect(
                             preprocessing,
@@ -189,8 +188,7 @@ public class TdModellingKernel {
                     coefs = r.getCoefficients();
                     det = preprocessing.backTransform(det, true);
                     if (mul) {
-                        series = TsData.divide(series, det);
-                        tdls = series.log();
+                        tdls = TsData.divide(series, det).log();
                     } else {
                         series = TsData.subtract(series, det);
                         tdls = series;
@@ -207,6 +205,7 @@ public class TdModellingKernel {
             }
 
             return TdModellingResults.builder()
+                    .originalSeries(original)
                     .preprocessing(preprocessing)
                     .tdarima(tdrslts)
                     .log(log)
@@ -220,12 +219,26 @@ public class TdModellingKernel {
         }
     }
 
-    private static TsData deterministicEffect(
+    public static TsData deterministicEffect(
+            GeneralLinearModel model,
+            DoubleSeq coeff,
+            TsDomain domain,
+            Predicate<Variable> test,
+            boolean backTransform,
+            boolean lp) {
+        TsData det = deterministicEffect(model, coeff, domain, test);
+        if (det == null || !backTransform) {
+            return det;
+        }
+        return model.backTransform(det, lp);
+    }
+
+    public static TsData deterministicEffect(
             GeneralLinearModel model, DoubleSeq coeff, TsDomain domain, Predicate<Variable> test) {
         GeneralLinearModel.Description description = model.getDescription();
         if (domain == null) {
             domain = description.getSeries().getDomain();
-        }
+        } else if (domain.isEmpty()) return null;
         DataBlock all = DataBlock.make(domain.getLength());
         Variable[] variables = description.getVariables();
         if (variables.length > 0) {
