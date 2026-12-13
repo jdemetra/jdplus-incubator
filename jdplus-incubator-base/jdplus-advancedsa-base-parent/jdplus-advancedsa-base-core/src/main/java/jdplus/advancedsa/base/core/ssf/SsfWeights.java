@@ -25,6 +25,8 @@ import jdplus.toolkit.base.core.ssf.ISsfLoading;
 import jdplus.toolkit.base.core.ssf.akf.AkfToolkit;
 import jdplus.toolkit.base.core.ssf.akf.QAugmentation;
 import jdplus.toolkit.base.core.ssf.composite.CompositeSsf;
+import jdplus.toolkit.base.core.ssf.dk.DefaultDiffuseFilteringResults;
+import jdplus.toolkit.base.core.ssf.dk.DkToolkit;
 import jdplus.toolkit.base.core.ssf.univariate.DefaultSmoothingResults;
 import jdplus.toolkit.base.core.ssf.univariate.ISsf;
 import jdplus.toolkit.base.core.ssf.univariate.SsfData;
@@ -63,6 +65,18 @@ public class SsfWeights {
             for (int j = 0; j < n; ++j) {
                 columnsIterator.next().copy(sr.a(j));
             }
+        }
+        return storage;
+    }
+
+    public FastMatrix filteringWeights(ISsf ssf, int n) {
+        FastMatrix storage = FastMatrix.square(n);
+        storage.set(Double.NaN);
+        for (int i = 0; i < n; ++i) {
+            double[] x = new double[n];
+            x[i] = 1;
+            DefaultDiffuseFilteringResults fr = DkToolkit.filter(ssf, new SsfData(x), false);
+            storage.column(i).set(fr.errors(true, false));
         }
         return storage;
     }

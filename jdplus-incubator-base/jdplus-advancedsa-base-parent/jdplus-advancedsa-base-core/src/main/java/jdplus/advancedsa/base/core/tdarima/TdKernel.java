@@ -169,12 +169,13 @@ public class TdKernel {
         RegArimaModel<SarimaModel> model = initialModel.getModel();
         RegArmaModel<SarimaModel> dmodel = model.differencedModel();
         SarimaOrders orders = model.arima().orders();
-        int n = dmodel.getY().length();
+        int n = model.getY().length();
+        int nd = dmodel.getY().length();
 
         TdSarimaResults.Builder builder = TdSarimaResults.builder();
         Orders norders = Orders.of(orders);
 
-        TdSarimaMapping tdmapping = stmapping(period, curSpec, n);
+        TdSarimaMapping tdmapping = stmapping(period, curSpec, nd);
         SsfFunction<TdSarimaModel, Ssf> fn = SsfFunction.<TdSarimaModel, Ssf>builder(
                         new SsfData(dmodel.getY()), tdmapping, lmodel -> lmodel.ssf())
                 .regression(dmodel.getX().isEmpty() ? null : dmodel.getX(), 0)
@@ -206,7 +207,7 @@ public class TdKernel {
                 .build();
         min.minimize(pt);
         pt = (SsfFunctionPoint<TdSarimaModel, Ssf>) min.getResult();
-        TdSarimaModel m1 = pt.getCore().toBuilder().orders(norders).build();
+        TdSarimaModel m1 = pt.getCore().toBuilder().orders(norders).n(n).build();
 
         DiffuseConcentratedLikelihood likelihood = pt.getLikelihood();
 
@@ -245,7 +246,7 @@ public class TdKernel {
         TdSarimaMapping.ParametersDetails pdetails =
                 new TdSarimaMapping.ParametersDetails(curSpec, spec.getParametrization());
         TdSarimaMapping.Parameters parameters = new TdSarimaMapping.Parameters(
-                max.getParameters(), pcovariance, n, pdetails, spec.getParametrization());
+                max.getParameters(), pcovariance, nd, pdetails, spec.getParametrization());
         StatisticalTest test = null;
         if (pcovariance != null) {
             if (spec.getParametrization() == TdEstimationSpec.Parametrization.MEAN_DELTA) {

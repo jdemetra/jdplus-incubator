@@ -15,11 +15,13 @@
  */
 package jdplus.advancedsa.base.core.tdarima;
 
+import jdplus.advancedsa.base.core.ssf.SsfWeights;
 import jdplus.toolkit.base.api.data.DoubleSeq;
 import jdplus.toolkit.base.api.information.GenericExplorable;
 import jdplus.toolkit.base.api.math.matrices.Matrix;
 import jdplus.toolkit.base.api.stats.StatisticalTest;
 import jdplus.toolkit.base.api.timeseries.TsResiduals;
+import jdplus.toolkit.base.core.ssf.univariate.Ssf;
 import jdplus.toolkit.base.core.stats.likelihood.LikelihoodStatistics;
 
 /**
@@ -43,4 +45,24 @@ public class TdSarimaResults implements GenericExplorable {
     private Matrix derivedParametersCovariance;
     private DoubleSeq linearizedSeries, regsEffect;
     private StatisticalTest stationarityTest, likelihoodRatioTest;
+
+    @lombok.experimental.NonFinal
+    @lombok.Getter(lombok.AccessLevel.PRIVATE)
+    private volatile Matrix filteringWeights;
+
+    public Matrix filteringWeights() {
+        Matrix w = filteringWeights;
+        if (w != null) {
+            return w;
+        }
+        int n = linearizedSeries.length();
+        if (n > 0) {
+            synchronized (this) {
+                Ssf ssf = model.ssf();
+                w = SsfWeights.filteringWeights(ssf, n);
+                filteringWeights = w;
+            }
+        }
+        return filteringWeights;
+    }
 }

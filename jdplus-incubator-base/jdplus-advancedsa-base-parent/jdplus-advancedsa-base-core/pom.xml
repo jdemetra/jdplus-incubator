@@ -43,5 +43,11 @@
             <version>${jd2.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>eu.europa.ec.joinup.sat</groupId>
+            <artifactId>jdplus-tramoseats-base-core</artifactId>
+            <version>${jdplus-main.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

@@ -30,6 +30,8 @@ import jdplus.advancedsa.base.core.tdarima.TdSarimaResults;
 import jdplus.advancedsa.base.core.tdarima.extractors.TdDecompositionExtractor;
 import jdplus.sa.base.api.ComponentDescriptor;
 import jdplus.sa.base.api.SaDictionaries;
+import jdplus.sa.base.core.diagnostics.GenericSeasonalityTests;
+import jdplus.sa.desktop.plugin.html.HtmlSeasonalityDiagnostics;
 import jdplus.sa.desktop.plugin.processing.SIFactory;
 import jdplus.sa.desktop.plugin.ui.SaViews;
 import jdplus.tdarima.desktop.plugin.html.HtmlTdArimaModel;
@@ -49,6 +51,8 @@ import jdplus.toolkit.base.core.math.matrices.MatrixStorage;
 import jdplus.toolkit.base.core.regsarima.regular.RegSarimaModel;
 import jdplus.toolkit.desktop.plugin.TsDynamicProvider;
 import jdplus.toolkit.desktop.plugin.html.HtmlElement;
+import jdplus.toolkit.desktop.plugin.html.HtmlElements;
+import jdplus.toolkit.desktop.plugin.html.HtmlHeader;
 import jdplus.toolkit.desktop.plugin.html.modelling.HtmlRegSarima;
 import jdplus.toolkit.desktop.plugin.modelling.ForecastsFactory;
 import jdplus.toolkit.desktop.plugin.modelling.InputFactory;
@@ -127,7 +131,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
     public static final Id MODEL_SELECTION = new LinearId(TDARIMA, SELECTION);
     public static final Id MODEL_ESTIMATION = new LinearId(TDARIMA, ESTIMATION);
     public static final Id MODEL_LIKELIHOOD = new LinearId(TDARIMA, SaViews.LIKELIHOOD);
-
+    public static final Id MODEL_DET = new LinearId(TDARIMA, SaViews.PREADJUSTMENT);
     private static final AtomicReference<IProcDocumentViewFactory<TdArimaDocument>> INSTANCE = new AtomicReference();
 
     public static IProcDocumentViewFactory<TdArimaDocument> getDefault() {
@@ -586,6 +590,31 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
         }
     }
 
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 4400)
+    public static class TdArimaDetFactory extends ProcDocumentItemFactory<TdArimaDocument, TsDocument> {
+
+        public TdArimaDetFactory() {
+            super(
+                    TdArimaDocument.class,
+                    MODEL_DET,
+                    source -> source,
+                    new GenericTableUI(
+                            false,
+                            Dictionary.concatenate(TdArimaDictionaries.TDSARIMA, SaDictionaries.YCAL),
+                            Dictionary.concatenate(TDARIMA, RegressionDictionaries.YLIN),
+                            Dictionary.concatenate(TDARIMA, RegressionDictionaries.DET),
+                            Dictionary.concatenate(TDARIMA, SaDictionaries.CAL),
+                            Dictionary.concatenate(TDARIMA, SaDictionaries.TDE),
+                            Dictionary.concatenate(TDARIMA, SaDictionaries.EE),
+                            Dictionary.concatenate(TDARIMA, RegressionDictionaries.OUT)));
+        }
+
+        @Override
+        public int getPosition() {
+            return 4400;
+        }
+    }
+
     @ServiceProvider(service = IProcDocumentItemFactory.class, position = 6000)
     public static class DecompositionSarimaSeries extends ProcDocumentItemFactory<TdArimaDocument, TdArimaDocument> {
 
@@ -698,7 +727,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                 if (result == null || !result.isValid()) {
                     return null;
                 }
-                return result.getDecomposition().getArimaDecomposition().getStochasticSeries();
+                return result.getDecomposition().getArimaDecomposition().getComponents();
             });
         }
 
@@ -725,7 +754,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -762,7 +791,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -800,7 +829,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -934,7 +963,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                 if (result == null || !result.isValid()) {
                     return null;
                 }
-                return result.getDecomposition().getTdArimaDecomposition().getStochasticSeries();
+                return result.getDecomposition().getTdArimaDecomposition().getComponents();
             });
         }
 
@@ -989,7 +1018,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getTdArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -1072,7 +1101,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getTdArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -1112,7 +1141,7 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
                                 .getTdArimaDecomposition()
                                 .weights();
 
-                        TsDomain domain = doc.getInput().getData().getDomain();
+                        TsDomain domain = result.getOriginalSeries().getDomain();
                         IntList items = new IntList();
                         List<String> names = new ArrayList<>();
                         filtersPosition(doc.getSpecification(), domain, items, names);
@@ -1133,6 +1162,354 @@ public class TdArimaViewFactory extends ProcDocumentViewFactory<TdArimaDocument>
         }
     }
 
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 15010)
+    public static class OriginalSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+
+        public OriginalSeasonalityFactory() {
+            super(
+                    TdArimaDocument.class,
+                    SaViews.DIAGNOSTICS_OSEASONALITY,
+                    (TdArimaDocument doc) -> {
+                        TdModellingResults rslt = doc.getResult();
+                        if (rslt == null || !rslt.isValid()) {
+                            return null;
+                        }
+                        TsData s = rslt.getPreprocessing().transformedSeries();
+                        if (s == null) {
+                            return null;
+                        }
+                        return new HtmlElements(
+                                new HtmlHeader(1, "Original [transformed] series", true),
+                                new HtmlSeasonalityDiagnostics(
+                                        GenericSeasonalityTests.builder()
+                                                .series(s)
+                                                .ndiff(1)
+                                                .mean(true)
+                                                .build(),
+                                        false));
+                    },
+                    new HtmlItemUI());
+        }
+
+        @Override
+        public int getPosition() {
+            return 5010;
+        }
+    }
+
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5020)
+    //    public static class LinSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public LinSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_LSEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, "Linearized series", true),
+    //                                new HtmlSeasonalityDiagnostics(diags.seasonalityTestsOnLinearized(), false));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5020;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5030)
+    //    public static class ResSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public ResSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_RSEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDecomposition().getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, "Full residuals", true),
+    //                                new HtmlSeasonalityDiagnostics(diags.residualSeasonalityTestsOnResiduals(),
+    // true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5030;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5040)
+    //    public static class SaSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public SaSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_SASEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, "[Linearized] seasonally adjusted series", true),
+    //                                new HtmlSeasonalityDiagnostics(diags.residualSeasonalityTestsOnSa(), true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5030;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5050)
+    //    public static class IrrSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public IrrSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_ISEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, "[Linearized] irregular component", true),
+    //                                new HtmlSeasonalityDiagnostics(diags.residualSeasonalityTestsOnIrregular(),
+    // true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5050;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5060)
+    //    public static class LastResSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public LastResSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_LASTRSEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        GenericSeasonalityTests tests = diags.residualSeasonalityTestsOnLastResiduals();
+    //                        StringBuilder header = new StringBuilder().append("Full residuals");
+    //                        if (tests.getNcycles() > 0) {
+    //                            header.append(" (last ").append(tests.getNcycles()).append(" years)");
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, header.toString(), true),
+    //                                new HtmlSeasonalityDiagnostics(tests, true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5060;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5070)
+    //    public static class LastSaSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public LastSaSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_LASTSASEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        StringBuilder header = new StringBuilder().append("[Linearized] seasonally adjusted
+    // series");
+    //                        GenericSeasonalityTests tests = diags.residualSeasonalityTestsOnLastSa();
+    //                        if (tests.getNcycles() > 0) {
+    //                            header.append(" (last ").append(tests.getNcycles()).append(" years)");
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, header.toString(), true),
+    //                                new HtmlSeasonalityDiagnostics(tests, true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5070;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5080)
+    //    public static class LastIrrSeasonalityFactory extends ProcDocumentItemFactory<TdArimaDocument, HtmlElement> {
+    //
+    //        public LastIrrSeasonalityFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_LASTISEASONALITY,
+    //                    (TdArimaDocument doc) -> {
+    //                        TdModellingResults rslt = doc.getResult();
+    //                        if (rslt == null || !rslt.isValid()) {
+    //                            return null;
+    //                        }
+    //                        GenericSaTests diags = rslt.getDiagnostics().getGenericDiagnostics();
+    //                        if (diags == null) {
+    //                            return null;
+    //                        }
+    //                        StringBuilder header = new StringBuilder().append("[Linearized] irregular component");
+    //                        GenericSeasonalityTests tests = diags.residualSeasonalityTestsOnLastIrregular();
+    //                        if (tests.getNcycles() > 0) {
+    //                            header.append(" (last ").append(tests.getNcycles()).append(" years)");
+    //                        }
+    //                        return new HtmlElements(
+    //                                new HtmlHeader(1, header.toString(), true),
+    //                                new HtmlSeasonalityDiagnostics(tests, true));
+    //                    },
+    //                    new HtmlItemUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5080;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5310)
+    //    public static class ModelResSpectrum extends ProcDocumentItemFactory<TdArimaDocument, SpectrumUI.Information>
+    // {
+    //
+    //        public ModelResSpectrum() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_SPECTRUM_RES,
+    //                    RESEXTRACTOR.andThen(res -> res == null
+    //                            ? null
+    //                            : SpectrumUI.Information.builder()
+    //                                    .series(res)
+    //                                    .differencingOrder(0)
+    //                                    .log(false)
+    //                                    .mean(true)
+    //                                    .whiteNoise(true)
+    //                                    .build()),
+    //                    new SpectrumUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5310;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5320)
+    //    public static class DiagnosticsSpectrumIFactory
+    //            extends ProcDocumentItemFactory<TdArimaDocument, SpectrumUI.Information> {
+    //
+    //        public DiagnosticsSpectrumIFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_SPECTRUM_I,
+    //                    DECOMPOSITIONEXTRACTOR.andThen((SeatsResults seats) -> {
+    //                        if (seats == null) {
+    //                            return null;
+    //                        }
+    //                        TsData s = seats.getInitialComponents()
+    //                                .getSeries(ComponentType.Irregular, ComponentInformation.Value);
+    //                        return s == null
+    //                                ? null
+    //                                : SpectrumUI.Information.builder()
+    //                                        .series(s)
+    //                                        .differencingOrder(0)
+    //                                        .log(false)
+    //                                        .mean(true)
+    //                                        .whiteNoise(false)
+    //                                        .build();
+    //                    }),
+    //                    new SpectrumUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5320;
+    //        }
+    //    }
+    //
+    //    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 5330)
+    //    public static class DiagnosticsSpectrumSaFactory
+    //            extends ProcDocumentItemFactory<TdArimaDocument, SpectrumUI.Information> {
+    //
+    //        public DiagnosticsSpectrumSaFactory() {
+    //            super(
+    //                    TdArimaDocument.class,
+    //                    SaViews.DIAGNOSTICS_SPECTRUM_SA,
+    //                    DECOMPOSITIONEXTRACTOR.andThen((SeatsResults seats) -> {
+    //                        if (seats == null) {
+    //                            return null;
+    //                        }
+    //                        TsData s = seats.getInitialComponents()
+    //                                .getSeries(ComponentType.SeasonallyAdjusted, ComponentInformation.Value);
+    //                        return s == null
+    //                                ? null
+    //                                : SpectrumUI.Information.builder()
+    //                                        .series(s)
+    //                                        .differencingOrder(1)
+    //                                        .differencingLag(1)
+    //                                        .log(false)
+    //                                        .mean(true)
+    //                                        .whiteNoise(false)
+    //                                        .build();
+    //                    }),
+    //                    new SpectrumUI());
+    //        }
+    //
+    //        @Override
+    //        public int getPosition() {
+    //            return 5330;
+    //        }
+    //    }
     //// <editor-fold defaultstate="collapsed" desc="REGISTER FORECASTS">
     ////    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 200000 + 500)
     ////    public static class ForecastsTable extends ProcDocumentItemFactory<FractionalAirlineDocument,
